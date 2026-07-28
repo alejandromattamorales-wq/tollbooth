@@ -1,0 +1,10 @@
+{
+  "tiers": {
+    "free": { "rate": 2, "burst": 5 },
+    "pro": { "rate": 20, "burst": 40 }
+  },
+  "clients": [
+    { "apiKey": "demo-key-free", "id": "demo-free", "tier": "free" },
+    { "apiKey": "demo-key-pro", "id": "demo-pro", "tier": "pro" }
+  ]
+}

@@ -1,0 +1,113 @@
+services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  service-a:
+    build:
+      context: ..
+      dockerfile: apps/service-a/Dockerfile
+    environment:
+      PORT: 4001
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: service-a
+
+  service-b:
+    build:
+      context: ..
+      dockerfile: apps/service-b/Dockerfile
+    environment:
+      PORT: 4002
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: service-b
+
+  gateway-1:
+    build:
+      context: ..
+      dockerfile: apps/gateway/Dockerfile
+    environment:
+      PORT: 3000
+      REDIS_URL: redis://redis:6379
+      CLIENTS_CONFIG_PATH: /config/clients.json
+      SERVICE_A_URL: http://service-a:4001
+      SERVICE_B_URL: http://service-b:4002
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: gateway
+      INSTANCE_ID: gateway-1
+    volumes:
+      - ./clients.json:/config/clients.json:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      service-a:
+        condition: service_started
+      service-b:
+        condition: service_started
+
+  gateway-2:
+    build:
+      context: ..
+      dockerfile: apps/gateway/Dockerfile
+    environment:
+      PORT: 3000
+      REDIS_URL: redis://redis:6379
+      CLIENTS_CONFIG_PATH: /config/clients.json
+      SERVICE_A_URL: http://service-a:4001
+      SERVICE_B_URL: http://service-b:4002
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: gateway
+      INSTANCE_ID: gateway-2
+    volumes:
+      - ./clients.json:/config/clients.json:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      service-a:
+        condition: service_started
+      service-b:
+        condition: service_started
+
+  lb:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - gateway-1
+      - gateway-2
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - gateway-1
+      - gateway-2
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    ports:
+      - "3001:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    ports:
+      - "16686:16686" # Jaeger UI
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
