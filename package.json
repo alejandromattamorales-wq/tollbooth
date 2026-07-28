@@ -1,0 +1,25 @@
+{
+  "name": "tollbooth",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Distributed rate-limiting API gateway with observability (auth, Redis token-bucket rate limiting, Prometheus/Grafana, OpenTelemetry tracing).",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "type-check": "pnpm -r type-check",
+    "test": "pnpm -r test",
+    "compose:up": "docker compose -f infra/docker-compose.yml up --build",
+    "compose:down": "docker compose -f infra/docker-compose.yml down -v"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.7.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.65.0"
+  },
+  "packageManager": "pnpm@9.7.0"
+}
